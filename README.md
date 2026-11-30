@@ -4,7 +4,7 @@ Headless OpenLDAP server for one domain, configured through environment variable
 
 The container is a directory for user accounts and groups that Nextcloud, mail servers, Samba, SSH and an administration front end such as [mwaeckerlin/lam](https://github.com/mwaeckerlin/lam) read. It needs one variable to start, saves the whole directory on every start, restores a backup that is dropped into a volume, and carries nothing an attacker could use after breaking into the server: only `slapd`, its tools, `ldapmodify` and the start program.
 
-The feature list is [FEATURES.md](FEATURES.md), the tests are listed in [TESTS.md](TESTS.md), the changes in [CHANGELOG.md](CHANGELOG.md).
+The feature list is [FEATURES.md](FEATURES.md), the tests are listed in [TESTS.md](TESTS.md), the changes in [CHANGELOG.md](CHANGELOG.md); [ARCHITECTURE.md](ARCHITECTURE.md) describes the build, the start, backup and restore, and the deployment.
 
 ## Quick start
 
@@ -79,6 +79,8 @@ Where both forms are set, the files are loaded first: the schemas of `CUSTOM_SCH
 - `636` — LDAPS, only when a certificate is present
 
 The server runs as uid 102 and still listens on these ports: Docker 20.10 and newer allow every port to an unprivileged process in a container network. With `network_mode: host`, or a runtime that does not do this, set the sysctl `net.ipv4.ip_unprivileged_port_start=0` for the container.
+
+The development stack `docker-compose.yml` and [example/docker-compose.yaml](example/docker-compose.yaml) publish both ports on `127.0.0.1` only; `BIND_ADDRESS` names another address of the host, for example `0.0.0.0` for every address.
 
 ## Volumes
 
@@ -190,12 +192,13 @@ The way back: stop the new container and start `mwaeckerlin/openldap:before-upgr
 npm test
 ```
 
-runs four suites and fails on any single error:
+runs every suite and fails on any single error:
 
 1. **Docs contract** (`tests/docs-contract.sh`) — every feature of [FEATURES.md](FEATURES.md) has a test in [TESTS.md](TESTS.md).
-2. **Image contract** (`tests/image-contract.sh`) — the image is headless: no `/bin/sh`, no bash, no busybox, no perl.
-3. **Config validation** (`tests/config-validation.sh`) — every unusable value is refused, every usable one accepted.
-4. **Functional e2e** (`tests/run.sh`, via `tests/docker-compose.yml`) — servers for every documented use against a client container with the OpenLDAP client tools: writing and reading, access rules, memberOf, schemas, indexes, persistence, backup and restore with its failure cases, the generated password, `INIT_SCRIPT` with the files of [example/](example/), `INIT_LDIF` and `CUSTOM_SCHEMA` from [example/docker-compose.yaml](example/docker-compose.yaml), both TLS layouts, the health check and the clean stop.
+2. **Compose contract** (`tests/compose-contract.sh`) — every port of `docker-compose.yml` and of [example/docker-compose.yaml](example/docker-compose.yaml) stays on `127.0.0.1` unless `BIND_ADDRESS` is set.
+3. **Image contract** (`tests/image-contract.sh`) — the image is headless: no `/bin/sh`, no bash, no busybox, no perl.
+4. **Config validation** (`tests/config-validation.sh`) — every unusable value is refused, every usable one accepted.
+5. **Functional e2e** (`tests/run.sh`, via `tests/docker-compose.yml`) — servers for every documented use against a client container with the OpenLDAP client tools: writing and reading, access rules, memberOf, schemas, indexes, persistence, backup and restore with its failure cases, the generated password, `INIT_SCRIPT` with the files of [example/](example/), `INIT_LDIF` and `CUSTOM_SCHEMA` from [example/docker-compose.yaml](example/docker-compose.yaml), both TLS layouts, the health check and the clean stop.
 
 The image is built in three stages, as `mwaeckerlin/redis` and the images of `mwaeckerlin/mailservice`:
 

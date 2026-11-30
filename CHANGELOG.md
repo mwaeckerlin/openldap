@@ -1,5 +1,9 @@
 # Changelog
 
+- 2026-11-30 **1.31.3**
+    - The test suite proves that the development stack and the example stack publish LDAP on `127.0.0.1` only unless `BIND_ADDRESS` names another address, and the README documents `BIND_ADDRESS`
+    - An architecture document describes the build, the start, backup and restore, and the deployment of the image
+
 - 2026-10-22 **1.31.2**
     - Initial entries and a schema of your own can be written into the compose file with `INIT_LDIF` and `CUSTOM_SCHEMA`, without mounting a file; the example stack uses them, and `INIT_SCRIPT` and `CUSTOM_SCHEMAS` work as before
 

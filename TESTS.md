@@ -35,6 +35,10 @@ Register of all tests, sorted by the [FEATURES.md](FEATURES.md) number each test
 
 - **F22** reject_init_ldif_control, reject_custom_schema_injection, reject_custom_schema_include, reject_custom_schema_indented_first, accept_inline_ldif_and_schema — `INIT_LDIF` with a control character and `CUSTOM_SCHEMA` with a `rootpw` line, an `include` or an indented line before the first definition stop the container; multi-line LDIF and schema text with tabs, CR LF, comments, blank lines and every allowed directive in any case pass.
 
+## Compose contract
+
+- **F23** `tests/compose-contract.sh` › docker-compose_ports_bound, example_ports_bound, selftest_open_port_detected — every port published in `docker-compose.yml` and in `example/docker-compose.yaml` names `${BIND_ADDRESS:-127.0.0.1}`, and an entry without a bind address is detected.
+
 ## Image contract
 
 - **F18** `tests/image-contract.sh` › no sh, no bash, no busybox, no perl — the image is headless.
