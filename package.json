@@ -1,6 +1,6 @@
 {
   "name": "@mwaeckerlin/openldap",
-  "version": "1.31.4",
+  "version": "1.31.5",
   "description": "Headless OpenLDAP server, configured through environment variables",
   "private": true,
   "scripts": {
@@ -11,11 +11,13 @@
     "start:dev": "docker compose up --build --force-recreate --remove-orphans",
     "stop": "docker compose down",
     "deploy": "docker compose push",
-    "test": "npm run test:docs && npm run test:compose && npm run test:image && npm run test:config && npm run test:e2e",
+    "test": "npm run test:docs && npm run test:compose && npm run test:image && npm run test:config-contract && npm run test:config &&npm run test:ownership && npm run test:e2e",
     "test:docs": "bash tests/docs-contract.sh",
     "test:compose": "bash tests/compose-contract.sh",
-    "test:image": "npm run build && bash tests/image-contract.sh mwaeckerlin/openldap",
-    "test:config": "bash tests/config-validation.sh mwaeckerlin/openldap",
+    "test:image": "bash tests/with-image.sh mwaeckerlin/openldap tests/image-contract.sh",
+    "test:config-contract": "bash tests/config-validation-contract.sh",
+    "test:config": "bash tests/with-image.sh mwaeckerlin/openldap tests/config-validation.sh",
+    "test:ownership": "bash tests/stack-ownership.sh",
     "test:e2e": "bash tests/run.sh"
   },
   "repository": {

@@ -1,3 +1,10 @@
+- 2026-12-01 **1.31.5**
+    - The image wrapper registers cleanup before building and waits for an active build or check after interruption. The checkout lock stays held through cleanup; failed image lookup or removal reports failure while preserving an earlier failure or signal status.
+    - Test cleanup also verifies ownership of idle volumes and networks. Resources without matching ownership are retained and make the test run fail.
+    - Test runners use private image tags and ownership-checked stacks, preserve foreign resources and report cleanup failures. LDAP fixtures run as ldap, helper image tags are cleaned up, and validation acceptance requires the expected exit status and health diagnostic.
+    - Interpreter absence is accepted only on Docker exit `127`; failed probes no longer pass the headless contract.
+    - The guide separates administration from development and starts its example with a generated administrator password.
+
 - 2026-12-01 **1.31.4**
     - A start backup or a restore archive no longer overwrites an archive of the same minute: the new file is named `<YYYYMMDDHHMM>-<n>-startup-data.ldif` or `<YYYYMMDDHHMM>-<n>-restored-data.ldif` with the next free number `n`
 

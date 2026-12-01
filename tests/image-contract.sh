@@ -31,11 +31,17 @@ _image_exists() {
 _no_interpreter() {
     local image="$1" path="$2" name="$3"
     shift 3
-    if docker run --rm --pull=never --entrypoint "${path}" "${image}" "$@" > /dev/null 2>&1; then
-        _fail "${image}_no_${name}" "${path} exists — image is not headless"
-    else
-        _pass "${image}_no_${name}"
-    fi
+    local rc
+    docker run --rm --pull=never --entrypoint "${path}" "${image}" "$@" > /dev/null 2>&1
+    rc=$?
+    # docker ends with 127 when the executable is not found; 126 (cannot be invoked) can
+    # also be an existing file that is not executable, and any other failure (125: the
+    # docker command itself) establishes nothing about the image
+    case "${rc}" in
+        0) _fail "${image}_no_${name}" "${path} exists — image is not headless" ;;
+        127) _pass "${image}_no_${name}" ;;
+        *) _fail "${image}_no_${name}" "docker run ended with ${rc}, so the absence of ${path} is not established" ;;
+    esac
 }
 
 echo "==> Image contract: headless images"

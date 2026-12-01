@@ -13,8 +13,10 @@ on:
     - cron: "17 * * * *"
   workflow_dispatch:
 
-# one run per branch at a time; a branch never cancels the run of another
-concurrency: docker-${{ github.ref_name }}
+# one run per branch at a time; a push cancels the running pipeline of an earlier commit of the same branch, never a run started by hand
+concurrency:
+  group: docker-${{ github.ref_name }}${{ github.event_name == 'workflow_dispatch' && github.actor != 'github-actions[bot]' && format('-manual-{0}', github.run_id) || '' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   docker:

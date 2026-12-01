@@ -10,7 +10,7 @@ The diagrams are written in the `plantuml` blocks of this file; `npm run build:d
 
 ## 1. Introduction and Goals
 
-`mwaeckerlin/openldap` runs the [directory server](#directory-server) for one domain, without a shell and without root, configured with environment variables. [Directory clients](#directory-clients) read and write user accounts and groups in it; every start saves the whole directory, and a file dropped into a volume restores it.
+`mwaeckerlin/openldap` runs the [directory server](#directory-server) for one domain, without a shell or root, configured with environment variables. [Directory clients](#directory-clients) read and write accounts and groups. A start either restores a pending LDIF export or backs up the existing directory before serving it.
 
 ### 1.1 Requirements Overview
 
@@ -51,7 +51,7 @@ stopped --> started : docker start
 ### 1.2 Quality Goals
 
 1. **Security:** no shell, no package manager, no root, every variable validated before it reaches the configuration, anonymous clients may only log in by default.
-2. **Data safety:** a backup on every start, a restore that keeps the directory when it fails.
+2. **Data safety:** a backup of existing data on starts without a pending restore; a failed restore preserves the existing directory.
 3. **Compatibility:** the image name, the variables, the ports, the volume paths and both certificate layouts of the image of 2022 stay, for its public users.
 
 ### 1.3 Stakeholders
@@ -246,13 +246,13 @@ The variables and their defaults are listed in the README and set as `ENV` in th
 ### 8.2 Security
 
 - Every value is checked before it is written into `slapd.conf`: a line break, which would add directives, stops the start; `CUSTOM_SCHEMA` takes only schema definitions, so it cannot add `include` or `rootpw`.
-- The default access rules let users read and change their own entry, and anonymous clients only log in.
+- The default access rules let authenticated users read the directory and change their own entry. Anonymous clients can authenticate but cannot search the directory.
 - The administrator password reaches `slappasswd` and `ldapmodify` through the file `/run/openldap/secret`, never on a command line; `slapd.conf` holds the `{SSHA}` hash.
 - TLS 1.2 or newer, ciphers `HIGH:!aNULL:!MD5:!RC4`.
 
 ### 8.3 Persistence
 
-`/var/lib/ldap` holds the database `data.mdb`, `/etc/ldap` the generated `slapd.conf` and the generated password, `/var/backups` the backups of every start and every restored file, `/var/restore` the file to restore, `/ssl` the certificates.
+`/var/lib/ldap` holds `data.mdb`, and `/etc/ldap` holds the generated `slapd.conf` and password. `/var/backups` holds backups from non-restoring starts and successfully restored LDIF files. `/var/restore` supplies a pending restore; `/ssl` holds certificates.
 
 ### 8.4 Logging
 

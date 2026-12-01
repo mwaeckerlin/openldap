@@ -6,12 +6,15 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-COMPOSE="tests/docker-compose.yml"
+COMPOSE=(docker compose -f tests/docker-compose.yml)
 
-cleanup() {
-    docker compose -f "$COMPOSE" down -v --remove-orphans 2>/dev/null || true
-}
-trap cleanup EXIT
+source tests/stack.sh
+stack_use openldap-e2e
+
+trap stack_cleanup EXIT
+stack_down > /dev/null
+echo "==> Building the image under test..."
+stack_build mwaeckerlin/openldap . > /dev/null
 
 PASS=0
 FAIL=0
@@ -22,7 +25,7 @@ BASE="dc=example,dc=com"
 ADMIN="cn=admin,${BASE}"
 PW="e2e-admin-password"
 
-_dc() { docker compose -f "$COMPOSE" "$@"; }
+_dc() { "${COMPOSE[@]}" "$@"; }
 _client() { _dc exec -T client "$@"; }
 _admin() { local cmd="$1" host="$2"; shift 2; _client "$cmd" -x -H "ldap://${host}" -D "${ADMIN}" -w "${PW}" "$@"; }
 _search() { local host="$1"; shift; _admin ldapsearch "$host" -LLL -b "${BASE}" "$@" 2>&1 || true; }

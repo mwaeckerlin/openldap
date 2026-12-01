@@ -46,14 +46,22 @@ _reject() {
     fi
 }
 
-# A usable value must pass validation; the bind itself fails, no server runs.
+# A usable value must pass validation; the bind itself then fails because no
+# server runs: the expected outcome is exit 1 with the `health check:`
+# diagnostic. Any other status (a timeout, a signal, a docker error) or a
+# missing diagnostic means the validation did not run to its end.
 _accept() {
     local name="$1"
     shift
-    local out
+    local out rc
     out=$(_run -e DOMAIN=example.com "$@")
-    if [[ "${out}" == *"invalid "* || "${out}" == *"ERROR"* ]]; then
+    rc=$?
+    if [[ ${rc} -ne 1 ]]; then
+        _fail "accept_${name}" "the run ended with status ${rc} instead of 1, so the value was not validated: ${out}"
+    elif [[ "${out}" == *"invalid "* || "${out}" == *"ERROR"* ]]; then
         _fail "accept_${name}" "valid value rejected: ${out}"
+    elif [[ "${out}" != *"health check:"* ]]; then
+        _fail "accept_${name}" "no health check diagnostic, so the validation did not reach the bind: ${out}"
     else
         _pass "accept_${name}"
     fi

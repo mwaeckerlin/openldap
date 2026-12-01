@@ -1,28 +1,24 @@
-# OpenLDAP Server
+# OpenLDAP
 
-Headless OpenLDAP server for one domain, configured through environment variables, on `mwaeckerlin/scratch`: no shell, no package manager, never root.
+**Provide one LDAP directory for accounts and groups across services.**
 
-The container is a directory for user accounts and groups that Nextcloud, mail servers, Samba, SSH and an administration front end such as [mwaeckerlin/lam](https://github.com/mwaeckerlin/lam) read. It needs one variable to start, saves the whole directory on every start, restores a backup that is dropped into a volume, and carries nothing an attacker could use after breaking into the server: only `slapd`, its tools, `ldapmodify` and the start program.
+`mwaeckerlin/openldap` runs OpenLDAP for one domain, with settings supplied through environment variables. Nextcloud, mail servers, Samba and SSH can use the directory; [mwaeckerlin/lam](https://github.com/mwaeckerlin/lam) provides a browser interface for administration.
 
-The feature list is [FEATURES.md](FEATURES.md), the tests are listed in [TESTS.md](TESTS.md), the changes in [CHANGELOG.md](CHANGELOG.md); [ARCHITECTURE.md](ARCHITECTURE.md) describes the build, the start, backup and restore, and the deployment.
+Only `DOMAIN` is required to initialise a directory. On starts without a pending restore, the container backs up the existing directory. It can restore an LDIF export supplied through its restore volume. It runs as the unprivileged user `ldap` on `mwaeckerlin/scratch`, with `slapd`, its administration tools and `ldapmodify`. The image contains no shell or package manager.
 
-## Quick start
+## Administration
+
+### Quick start
 
 ```bash
-docker run -d --name openldap \
-    -p 127.0.0.1:389:389 \
-    -e DOMAIN=my-company.com \
-    -e PASSWORD=1234567890 \
-    -v openldap-config:/etc/ldap \
-    -v openldap-data:/var/lib/ldap \
-    -v openldap-backups:/var/backups \
-    -v openldap-restore:/var/restore \
-    mwaeckerlin/openldap
+docker run -d --name openldap -p 127.0.0.1:389:389 -e DOMAIN=my-company.com -v openldap-config:/etc/ldap -v openldap-data:/var/lib/ldap -v openldap-backups:/var/backups -v openldap-restore:/var/restore mwaeckerlin/openldap
 ```
 
-The administrator is `cn=admin,dc=my-company,dc=com` with the password `1234567890`; Apache Directory Studio, `ldapsearch` or LAM connect to `ldap://localhost:389`. The server does not create the base entry `dc=my-company,dc=com`: add it with the administrator, with `INIT_LDIF` or `INIT_SCRIPT`, or let LAM create it on its first login.
+The administrator is `cn=admin,dc=my-company,dc=com`. With no `PASSWORD` supplied, the first start generates a password and prints it once in the container log. Read it with `docker logs openldap` and connect through Apache Directory Studio, `ldapsearch` or LAM at `ldap://localhost:389`.
 
-## Configuration
+The server does not create the base entry `dc=my-company,dc=com`. Add it as the administrator, supply it with `INIT_LDIF` or `INIT_SCRIPT`, or let LAM create it on the first login.
+
+### Configuration
 
 | Variable | Default | Description |
 | --- | --- | --- |
@@ -37,7 +33,7 @@ The administrator is `cn=admin,dc=my-company,dc=com` with the password `12345678
 | `INIT_SCRIPT` | *(empty)* | LDIF file applied as the administrator on every start; existing entries are reported and skipped. |
 | `INIT_LDIF` | *(empty)* | LDIF text applied as the administrator on every start, after `INIT_SCRIPT`; existing entries are reported and skipped. |
 | `DEBUG` | `256` | slapd log level, a number or a name: `256` (`stats`) logs every connection and operation with DN and result, `0` logs nothing, `-1` everything. |
-| `MAXSIZE` | `10737418240` | Largest size of the database in bytes (10 GiB). The file is sparse and only takes the space its data needs. |
+| `MAXSIZE` | `10737418240` | Largest size of the database in bytes (10GB). The file is sparse and only takes the space its data needs. |
 
 Every value is checked before the configuration is written: `DOMAIN` takes letters, digits, `-` and `.`; `PASSWORD` takes every character but a line break; `ACCESS_RULES` must start with `access to` and stay on one line; `INDEXES` must start with `index`; `MEMBEROF` is `0` or `1`; `SCHEMAS` names files the image carries; `CUSTOM_SCHEMAS` and `INIT_SCRIPT` are absolute paths of letters, digits and `/._-`; `INIT_LDIF` and `CUSTOM_SCHEMA` take text without control characters but tab and line break, and `CUSTOM_SCHEMA` only schema definitions, so it cannot add a directive such as `include` or `rootpw` to the configuration; `MAXSIZE` is a number. Any other value stops the container with `invalid <VARIABLE>` and the reason.
 
@@ -73,16 +69,16 @@ COPY schemas /var/schemas
 
 Where both forms are set, the files are loaded first: the schemas of `CUSTOM_SCHEMAS` before `CUSTOM_SCHEMA`, the entries of `INIT_SCRIPT` before `INIT_LDIF`.
 
-## Ports
+### Ports
 
 - `389` — LDAP, and StartTLS when a certificate is present
 - `636` — LDAPS, only when a certificate is present
 
 The server runs as uid 102 and still listens on these ports: Docker 20.10 and newer allow every port to an unprivileged process in a container network. With `network_mode: host`, or a runtime that does not do this, set the sysctl `net.ipv4.ip_unprivileged_port_start=0` for the container.
 
-The development stack `docker-compose.yml` and [example/docker-compose.yaml](example/docker-compose.yaml) publish both ports on `127.0.0.1` only; `BIND_ADDRESS` names another address of the host, for example `0.0.0.0` for every address.
+The development stack `docker-compose.yml` and [example/docker-compose.yaml](example/docker-compose.yaml) publish both ports on `127.0.0.1`. `BIND_ADDRESS` selects another host address; `0.0.0.0` publishes on every IPv4 address.
 
-## Volumes
+### Volumes
 
 - `/var/lib/ldap` — the database
 - `/etc/ldap` — the generated `slapd.conf` (written anew on every start) and the generated password
@@ -92,7 +88,7 @@ The development stack `docker-compose.yml` and [example/docker-compose.yaml](exa
 
 Every volume belongs to uid 102, the user `ldap`. Named volumes take that owner from the image; a host directory or a volume of the old image is handed over with `chown -R 102:102`.
 
-## TLS
+### TLS
 
 The server takes the certificate of `DOMAIN` from `/ssl` in one of two layouts:
 
@@ -101,9 +97,9 @@ The server takes the certificate of `DOMAIN` from `/ssl` in one of two layouts:
 
 Then it serves LDAPS on 636 and StartTLS on 389, with TLS 1.2 or newer and the ciphers `HIGH:!aNULL:!MD5:!RC4`. The user `ldap` must read the files: certbot writes the private key for root alone, so give it to uid 102 or to the group `shared-access`, gid 500, which the user belongs to. A file the server cannot read stops the container with a message that names the file.
 
-## Backup and restore
+### Backup and restore
 
-Every start saves the existing directory to `/var/backups/<YYYYMMDDHHMM>-startup-data.ldif` before the server starts. A backup while the server runs:
+On a start without a pending restore, the existing directory is saved to `/var/backups/<YYYYMMDDHHMM>-startup-data.ldif` before the server starts. A restoring start skips this backup. If an archive of that minute already exists, the next free `<YYYYMMDDHHMM>-<n>-startup-data.ldif` name preserves it. To back up a running server:
 
 ```bash
 docker exec openldap slapcat -f /etc/ldap/slapd.conf -l /var/backups/manual-data.ldif
@@ -116,9 +112,9 @@ docker cp backup-data.ldif openldap:/var/restore/backup-data.ldif
 docker restart openldap
 ```
 
-The file replaces the whole directory and is then moved to `/var/backups/<YYYYMMDDHHMM>-restored-data.ldif`. The restore is written into a separate directory first; only when it succeeds does it replace the database. A file that cannot be restored stops the container with «restore of <file> failed, the database stays as it was»; remove or correct it, and the next start runs on the old directory. Two or more files stop the start until one is left. On a read-only `/var/restore` the file stays and is restored again on every start. A file restored with `MEMBEROF=1` in the backup needs `MEMBEROF=1` on the restoring server as well, because the attribute `memberOf` belongs to that module.
+The file replaces the whole directory and is then moved to `/var/backups/<YYYYMMDDHHMM>-restored-data.ldif`. If that archive exists, the next free `<YYYYMMDDHHMM>-<n>-restored-data.ldif` name preserves it. The restore is written into a separate directory first; only when it succeeds does it replace the database. A file that cannot be restored stops the container with «restore of <file> failed, the database stays as it was»; remove or correct it, and the next start runs on the old directory. Two or more files stop the start until one is left. On a read-only `/var/restore` the file stays and is restored again on every start. A file restored with `MEMBEROF=1` in the backup needs `MEMBEROF=1` on the restoring server as well, because the attribute `memberOf` belongs to that module.
 
-## Health check
+### Health check
 
 The image carries a `HEALTHCHECK` (every 30s, timeout 5s, three retries, 60s to start): `/usr/bin/init --healthcheck` binds as the administrator on `127.0.0.1:389` with `PASSWORD` or the stored password and reports healthy only on success. To check by hand:
 
@@ -126,7 +122,7 @@ The image carries a `HEALTHCHECK` (every 30s, timeout 5s, three retries, 60s to 
 docker exec openldap /usr/bin/init --healthcheck
 ```
 
-## Client access
+### Client access
 
 The image carries `ldapmodify` and the slapd tools `slapadd`, `slapcat`, `slapindex`, `slappasswd` and `slaptest`, and no shell, so `docker exec openldap sh` does not work. A search runs in another container:
 
@@ -134,15 +130,15 @@ The image carries `ldapmodify` and the slapd tools `slapadd`, `slapcat`, `slapin
 docker run --rm --network <your-net> alpine sh -c 'apk add -q openldap-clients && ldapsearch -x -H ldap://openldap -D cn=admin,dc=my-company,dc=com -W -b dc=my-company,dc=com'
 ```
 
-## Upgrade
+### Upgrade from the legacy image
 
-The image was last built in 2022, on Alpine with OpenLDAP 2.4 or 2.6 depending on the build, and ran its start script as root. The new image keeps the image name, every variable listed above, the ports, the volume paths, both certificate layouts, the administrator `cn=admin,<base>`, `/etc/ldap/password`, `/etc/ldap/slapd.conf` and the names of the backup files. What changes:
+The legacy image built in 2022 used Alpine with OpenLDAP 2.4 or 2.6, depending on the build, and ran its start script as root. The current image keeps the image name, the variables listed above, ports, volume paths, both certificate layouts, the administrator `cn=admin,<base>`, `/etc/ldap/password`, `/etc/ldap/slapd.conf` and the backup naming scheme. The migration changes are:
 
 - **uid 102 instead of root.** The old script ran as root and changed the owner of `/var/lib/ldap` and `/etc/ldap` on every start; the new server cannot. Volumes of the old image belong to the uid its user `ldap` had there, and certificates must be readable for uid 102 or gid 500.
 - **Access rules.** A typing error in the old image (`ENV ACCESS RULES`) dropped the default rules, so wherever `ACCESS_RULES` was not set, every anonymous client could read the whole directory, password hashes included. The new image applies the documented default: anonymous clients may only log in. A client that searched anonymously needs a bind DN, or `ACCESS_RULES` opens the directory on purpose.
 - **Log level.** `DEBUG` was `1` (a trace of every function call), now `256` (`stats`).
 - **TLS.** TLS 1.2 or newer. The layout `/ssl/<DOMAIN>.*` now serves LDAPS on 636 too, where the old image offered only StartTLS for it.
-- **Database size.** The old limit was 1 GiB, the new default 10 GiB (`MAXSIZE`).
+- **Database size.** The old limit was 1GB, the new default 10GB (`MAXSIZE`).
 - **Restore.** A failed restore stops the start and keeps the directory, where the old image deleted it first and started empty.
 - **No shell.** `docker exec openldap sh` and `ldapsearch` inside the container are gone; `slapcat`, `slapadd` and `ldapmodify` are still there.
 - **Variables without effect.** `USER` and `GROUP` no longer exist. `MULTI_MASTER_REPLICATION` and `SERVER_NAME` have had no effect since the image moved to Alpine on 2018-04-13, and `ORGANIZATION` and `DEBUG_LEVEL` from the old examples none either; the new image ignores all four.
@@ -188,17 +184,21 @@ The way back: stop the new container and start `mwaeckerlin/openldap:before-upgr
 
 ## Development
 
+[FEATURES.md](FEATURES.md) lists the supported behaviour, [TESTS.md](TESTS.md) maps it to tests and [CHANGELOG.md](CHANGELOG.md) records changes. [ARCHITECTURE.md](ARCHITECTURE.md) explains the build, startup, backup, restore and deployment.
+
 ```bash
 npm test
 ```
 
-runs every suite and fails on any single error:
+`npm test` runs all suites and fails if any check fails:
 
 1. **Docs contract** (`tests/docs-contract.sh`) — every feature of [FEATURES.md](FEATURES.md) has a test in [TESTS.md](TESTS.md).
 2. **Compose contract** (`tests/compose-contract.sh`) — every port of `docker-compose.yml` and of [example/docker-compose.yaml](example/docker-compose.yaml) stays on `127.0.0.1` unless `BIND_ADDRESS` is set.
 3. **Image contract** (`tests/image-contract.sh`) — the image is headless: no `/bin/sh`, no bash, no busybox, no perl.
 4. **Config validation** (`tests/config-validation.sh`) — every unusable value is refused, every usable one accepted.
-5. **Functional e2e** (`tests/run.sh`, via `tests/docker-compose.yml`) — servers for every documented use against a client container with the OpenLDAP client tools: writing and reading, access rules, memberOf, schemas, indexes, persistence, backup and restore with its failure cases, the generated password, `INIT_SCRIPT` with the files of [example/](example/), `INIT_LDIF` and `CUSTOM_SCHEMA` from [example/docker-compose.yaml](example/docker-compose.yaml), both TLS layouts, the health check and the clean stop.
+   The separate `test:config-contract` group checks the validation script's acceptance of measured outcomes with synthetic Docker results.
+5. **Runner ownership** (`tests/stack-ownership.sh`) checks private build references, owned containers, volumes and networks, admission and cleanup failures, including interrupted image checks.
+6. **Functional e2e** (`tests/run.sh`, via `tests/docker-compose.yml`) — servers for every documented use against a client container with the OpenLDAP client tools: writing and reading, access rules, memberOf, schemas, indexes, persistence, backup and restore with its failure cases, the generated password, `INIT_SCRIPT` with the files of [example/](example/), `INIT_LDIF` and `CUSTOM_SCHEMA` from [example/docker-compose.yaml](example/docker-compose.yaml), both TLS layouts, the health check and the clean stop.
 
 The image is built in three stages, as `mwaeckerlin/redis` and the images of `mwaeckerlin/mailservice`:
 

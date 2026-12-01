@@ -14,7 +14,15 @@
 # plain      no healthcheck of its own: Docker takes the one of the image
 # overlays   the image built with the build argument overlays
 # certs      writes the test certificates, client runs the LDAP client tools
-name: openldap-e2e
+#
+# tests/run.sh names the compose project, the images built here and the owner
+# label of a stack, all derived from the path of the checkout
+
+# the machine queue attributes the containers to the run that started them, and
+# tests/run.sh removes only a stack whose containers carry its owner
+x-labels: &labels
+  claude.machine-run: ${PACTA_LOCK_HOLDER_MACHINE:-}
+  openldap.e2e-owner: ${E2E_OWNER:?run the stack through tests/run.sh}
 
 x-healthcheck: &healthcheck
   test: ["CMD", "/usr/bin/init", "--healthcheck"]
@@ -26,7 +34,8 @@ x-healthcheck: &healthcheck
 services:
 
   openldap:
-    image: mwaeckerlin/openldap
+    labels: *labels
+    image: ${E2E_IMAGE:?run the stack through tests/run.sh}
     environment:
       DOMAIN: example.com
       PASSWORD: e2e-admin-password
@@ -41,7 +50,8 @@ services:
     healthcheck: *healthcheck
 
   generated:
-    image: mwaeckerlin/openldap
+    labels: *labels
+    image: ${E2E_IMAGE:?run the stack through tests/run.sh}
     environment:
       DOMAIN: generated.example
     volumes:
@@ -50,10 +60,14 @@ services:
     healthcheck: *healthcheck
 
   init:
-    image: mwaeckerlin/openldap-init-test
+    labels: *labels
+    image: mwaeckerlin/openldap-init-test:${E2E_OWNER:?run the stack through tests/run.sh}
     build:
       context: ..
       dockerfile: tests/init/Dockerfile
+      # the build of this checkout, made by tests/run.sh
+      args:
+        IMAGE: ${E2E_IMAGE:?run the stack through tests/run.sh}
     environment:
       DOMAIN: example.com
       PASSWORD: e2e-admin-password
@@ -66,12 +80,16 @@ services:
     extends:
       file: ../example/docker-compose.yaml
       service: openldap
+    labels: *labels
+    # the build of this checkout instead of the shared tag of the production example
+    image: ${E2E_IMAGE:?run the stack through tests/run.sh}
     ports: !reset []
     networks: [net]
     healthcheck: *healthcheck
 
   open:
-    image: mwaeckerlin/openldap
+    labels: *labels
+    image: ${E2E_IMAGE:?run the stack through tests/run.sh}
     environment:
       DOMAIN: example.com
       PASSWORD: e2e-admin-password
@@ -81,7 +99,8 @@ services:
     healthcheck: *healthcheck
 
   restored:
-    image: mwaeckerlin/openldap
+    labels: *labels
+    image: ${E2E_IMAGE:?run the stack through tests/run.sh}
     environment:
       DOMAIN: example.com
       PASSWORD: e2e-admin-password
@@ -94,7 +113,8 @@ services:
     healthcheck: *healthcheck
 
   tls:
-    image: mwaeckerlin/openldap
+    labels: *labels
+    image: ${E2E_IMAGE:?run the stack through tests/run.sh}
     environment:
       DOMAIN: example.com
       PASSWORD: e2e-admin-password
@@ -104,7 +124,8 @@ services:
     healthcheck: *healthcheck
 
   tls-flat:
-    image: mwaeckerlin/openldap
+    labels: *labels
+    image: ${E2E_IMAGE:?run the stack through tests/run.sh}
     environment:
       DOMAIN: example.com
       PASSWORD: e2e-admin-password
@@ -114,7 +135,8 @@ services:
     healthcheck: *healthcheck
 
   tls-locked:
-    image: mwaeckerlin/openldap
+    labels: *labels
+    image: ${E2E_IMAGE:?run the stack through tests/run.sh}
     environment:
       DOMAIN: example.com
       PASSWORD: e2e-admin-password
@@ -123,14 +145,16 @@ services:
     networks: [net]
 
   plain:
-    image: mwaeckerlin/openldap
+    labels: *labels
+    image: ${E2E_IMAGE:?run the stack through tests/run.sh}
     environment:
       DOMAIN: example.com
       PASSWORD: e2e-admin-password
     networks: [net]
 
   overlays:
-    image: mwaeckerlin/openldap-overlays-test
+    labels: *labels
+    image: mwaeckerlin/openldap-overlays-test:${E2E_OWNER:?run the stack through tests/run.sh}
     build:
       context: ..
       args:
@@ -141,7 +165,8 @@ services:
     networks: [net]
 
   certs:
-    image: mwaeckerlin/openldap-client-test
+    labels: *labels
+    image: mwaeckerlin/openldap-client-test:${E2E_OWNER:?run the stack through tests/run.sh}
     build: client
     entrypoint: ["sh", "/usr/local/bin/make-certs.sh"]
     volumes:
@@ -151,7 +176,8 @@ services:
     networks: [net]
 
   client:
-    image: mwaeckerlin/openldap-client-test
+    labels: *labels
+    image: mwaeckerlin/openldap-client-test:${E2E_OWNER:?run the stack through tests/run.sh}
     build: client
     volumes:
       - config:/config:ro
@@ -164,18 +190,32 @@ services:
       - ssl-live:/ssl-live:ro
     networks: [net]
 
+# every volume and the network carry the labels too, so tests/stack.sh removes
+# the stack only when everything compose removes with it is this checkout's
 networks:
   net:
+    labels: *labels
 
 volumes:
   config:
+    labels: *labels
   data:
+    labels: *labels
   backups:
+    labels: *labels
   restore:
+    labels: *labels
   genconfig:
+    labels: *labels
   rdata:
+    labels: *labels
   rbackups:
+    labels: *labels
   rrestore:
+    labels: *labels
   ssl-live:
+    labels: *labels
   ssl-flat:
+    labels: *labels
   ssl-locked:
+    labels: *labels
