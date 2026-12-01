@@ -230,7 +230,7 @@ if [[ -n "${BACKUP}" && "$(_client cat "${BACKUP}")" == *"dn: uid=bob,ou=users,$
 else
     _fail "startup_backup_written" "no /var/backups/<date>-startup-data.ldif with uid=bob"
 fi
-if [[ "$(basename "${BACKUP}")" =~ ^[0-9]{12}-startup-data\.ldif$ ]]; then
+if [[ "$(basename "${BACKUP}")" =~ ^[0-9]{12}(-[0-9]+)?-startup-data\.ldif$ ]]; then
     _pass "backup_name_carries_date_and_time"
 else
     _fail "backup_name_carries_date_and_time" "backup named «${BACKUP}»"
@@ -273,6 +273,41 @@ if _wait_exited restored && [[ "$(_logs restored)" == *"leave exactly the one to
     _pass "two_restore_files_refused"
 else
     _fail "two_restore_files_refused" "$(_logs restored | tail -5)"
+fi
+
+# F10, F11: an archive of the same minute is kept, whatever kind of operation comes next
+# An earlier archive is planted under the name of the current and of the next minute, so one of them is hit even when a minute ends during the run.
+_plant() {
+    local dir="$1" kind="$2" now stamp
+    now="$(_client date +%s)"
+    for stamp in "$(_client date -d "@${now}" +%Y%m%d%H%M)" "$(_client date -d "@$((now + 60))" +%Y%m%d%H%M)"; do
+        _client sh -c "printf 'earlier archive\n' > ${dir}/${stamp}-${kind}-data.ldif"
+    done
+}
+_planted_kept() {
+    local dir="$1" kind="$2" before="$3" file kept=0
+    for file in $(_client sh -c "ls ${dir}/*-${kind}-data.ldif"); do
+        [[ "$(_client cat "${file}")" == "earlier archive" ]] && kept=$((kept + 1))
+    done
+    [[ "${kept}" == "2" && "$(_client sh -c "ls ${dir}/*-${kind}-data.ldif" | wc -l)" == "$((before + 1))" ]]
+}
+_client sh -c 'rm -f /rrestore/a-data.ldif /rrestore/b-data.ldif'
+_plant /rbackups restored
+BEFORE="$(_client sh -c 'ls /rbackups/*-restored-data.ldif' | wc -l)"
+_client cp "${BACKUP}" /rrestore/c-data.ldif
+_dc start restored > /dev/null 2>&1
+if _wait_bind restored "${ADMIN}" "${PW}" && [[ -z "$(_client ls /rrestore)" ]] && _planted_kept /rbackups restored "${BEFORE}"; then
+    _pass "restore_in_same_minute_keeps_earlier_archive"
+else
+    _fail "restore_in_same_minute_keeps_earlier_archive" "archives: $(_client ls /rbackups)"
+fi
+_plant /backups startup
+BEFORE="$(_client sh -c 'ls /backups/*-startup-data.ldif' | wc -l)"
+_dc restart openldap > /dev/null 2>&1
+if _wait_bind openldap "${ADMIN}" "${PW}" && _planted_kept /backups startup "${BEFORE}"; then
+    _pass "startup_backup_in_same_minute_keeps_earlier_archive"
+else
+    _fail "startup_backup_in_same_minute_keeps_earlier_archive" "archives: $(_client ls /backups)"
 fi
 
 # F4: a generated password is logged, kept in /etc/ldap/password and survives a restart

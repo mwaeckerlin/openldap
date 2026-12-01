@@ -156,10 +156,10 @@ services:
     volumes:
       - config:/config:ro
       - data:/data:ro
-      - backups:/backups:ro
+      - backups:/backups
       - restore:/restore
       - genconfig:/genconfig:ro
-      - rbackups:/rbackups:ro
+      - rbackups:/rbackups
       - rrestore:/rrestore
       - ssl-live:/ssl-live:ro
     networks: [net]

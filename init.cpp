@@ -402,6 +402,15 @@ now() {
   return buffer;
 }
 
+fs::path
+free_archive(const std::string &date, const std::string &kind) {
+  for (unsigned n = 0;; ++n) {
+    const std::string serial = n ? "-" + std::to_string(n) : "";
+    const fs::path archive = fs::path(BACKUPS) / (date + serial + "-" + kind + "-data.ldif");
+    if (!fs::exists(fs::symlink_status(archive))) return archive;
+  }
+}
+
 std::vector<fs::path>
 restore_files() {
   std::vector<fs::path> found;
@@ -437,9 +446,9 @@ restore_or_backup(const Config &c, const std::string &rootpw) {
     fs::remove(fs::path(DATA) / "lock.mdb");
     fs::rename(fs::path(RESTORE_TMP) / "data.mdb", fs::path(DATA) / "data.mdb");
     fs::remove_all(RESTORE_TMP);
-    const fs::path kept = fs::path(BACKUPS) / (date + "-restored-data.ldif");
+    const fs::path kept = free_archive(date, "restored");
     std::error_code error;
-    fs::copy_file(file, kept, fs::copy_options::overwrite_existing, error);
+    fs::copy_file(file, kept, fs::copy_options::none, error);
     if (!error) fs::remove(file, error);
     if (error)
       std::cerr << "**** " << file.string() << " stays in place (" << error.message()
@@ -447,7 +456,7 @@ restore_or_backup(const Config &c, const std::string &rootpw) {
     else
       std::cerr << "**** restored, the file is now " << kept.string() << std::endl;
   } else if (fs::exists(fs::path(DATA) / "data.mdb")) {
-    const fs::path backup = fs::path(BACKUPS) / (date + "-startup-data.ldif");
+    const fs::path backup = free_archive(date, "startup");
     write_file(TOOLS_CONF, slapd_conf(c, rootpw, DATA, false), 0600);
     if (run(std::string(SBIN) + "slapcat", {"slapcat", "-f", TOOLS_CONF, "-l", backup.string()}) != 0)
       throw std::runtime_error("backup to " + backup.string() + " failed");

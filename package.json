@@ -1,6 +1,6 @@
 {
   "name": "@mwaeckerlin/openldap",
-  "version": "1.31.3",
+  "version": "1.31.4",
   "description": "Headless OpenLDAP server, configured through environment variables",
   "private": true,
   "scripts": {

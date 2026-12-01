@@ -1,4 +1,5 @@
-# Changelog
+- 2026-12-01 **1.31.4**
+    - A start backup or a restore archive no longer overwrites an archive of the same minute: the new file is named `<YYYYMMDDHHMM>-<n>-startup-data.ldif` or `<YYYYMMDDHHMM>-<n>-restored-data.ldif` with the next free number `n`
 
 - 2026-11-30 **1.31.3**
     - The test suite proves that the development stack and the example stack publish LDAP on `127.0.0.1` only unless `BIND_ADDRESS` names another address, and the README documents `BIND_ADDRESS`
